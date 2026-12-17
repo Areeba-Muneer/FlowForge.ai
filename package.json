@@ -1,0 +1,16 @@
+{
+  "name": "flowforge-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AI workflow automation platform",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "prestart": "npm run build",
+    "start": "node scripts/start.mjs",
+    "dev": "npm start",
+    "pretest": "npm run build",
+    "test": "node --test scripts/test.mjs"
+  }
+}

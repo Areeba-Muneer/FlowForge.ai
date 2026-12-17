@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {execute,classify,hasModel} from '../src/engine.js';
+const sw=(type,i)=>({id:'step-'+i,type,name:type,prompt:''});
+const workflow={steps:['trigger','classify','draft','approval','route','record'].map(sw)};
+const input='My order #PK-1042 has not arrived. It is urgent.';
+test('classifies shipping urgency',()=>{assert.equal(classify(input).category,'Shipping');assert.equal(classify(input).priority,'High')});
+test('approval blocks downstream action and continuation creates task',async()=>{const r=await execute({workflow,input,mode:'demo'});assert.equal(r.status,'Awaiting approval');assert.equal(r.outputs.length,4);assert.equal(r.outputs[2].type,'draft');assert(!r.outputs.some(x=>x.type==='record'));r.outputs[3].status='done';const end=await execute({workflow,input,mode:'demo',start:r.next,outputs:r.outputs});assert.equal(end.status,'Completed');assert.equal(end.outputs[5].result.team,'Logistics team')});
+test('invalid continuation rejected',async()=>{const r=await execute({workflow,input});await assert.rejects(execute({workflow,input,outputs:r.outputs,start:r.next}),/approved/)});
+test('empty input rejected',async()=>{await assert.rejects(execute({workflow,input:''}),/Input/)});
+test('live model configuration needs both values',()=>{assert.equal(hasModel({GEMINI_API_KEY:'secret'}),false);assert.equal(hasModel({GEMINI_API_KEY:'secret',GEMINI_MODEL:'some-model'}),true)});
+test('worker serves interface and demo run',async()=>{const {default:worker}=await import('../dist/server/index.js');const response=await worker.fetch(new Request('https://example.test/'),{});assert.equal(response.status,200);assert.match(await response.text(),/FlowForge/);const run=await worker.fetch(new Request('https://example.test/api/run',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({workflow,input,mode:'demo'})}),{});assert.equal(run.status,200);assert.equal((await run.json()).status,'Awaiting approval')});
